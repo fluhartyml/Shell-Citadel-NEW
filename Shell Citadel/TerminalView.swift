@@ -1287,8 +1287,14 @@ struct TerminalView: View {
             // moment he comes back from a security camera, is the app taking the screen
             // off him for a decision he did not make.
             if focusComposer { composerFocused = true }
-            if connection.mode == .tmux { startFollowingReplies() }
-                        if connection.mode == .terminal { startRawTerminal() }
+            // ⛔ THE ONE THAT MATTERED, AND I MISSED IT. The other two call sites are
+            // a tab coming back to the front; THIS is the first connection, which is the
+            // only one that runs when he taps Connect. Patching the two and not this gave
+            // him "Connected." followed by "The terminal is not open." — a false green
+            // with the contradiction printed directly underneath it.
+            if connection.mode == .tmux || connection.mode == .terminal {
+                startRawTerminal()
+            }
         } catch {
             // ⚠️ A SENTENCE, NOT THE LIBRARY'S ERROR NAME. See Diagnosis.swift — "error 4"
             // stood for three different faults today and never said which.
