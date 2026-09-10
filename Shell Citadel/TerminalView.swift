@@ -536,8 +536,18 @@ struct TerminalView: View {
                 if front {
                     if isConnected {
                         light.start(pinging: session)
-                        if connection.mode == .tmux { startFollowingReplies() }
-                        if connection.mode == .terminal { startRawTerminal() }
+                        // ⚠️ ATTACH IS A PTY NOW, NOT A FILE POLL. His correction,
+                        // 2026-09-09 21:05, and it reframed the whole build:
+                        // *"shell citadels whole purpose is to talk to cli claude so i
+                        // can talk to you remotely. i dont really use terminal if i dont
+                        // have to, tmux session is as basic as i go."*
+                        //
+                        // I had put the PTY behind a THIRD mode and left Attach on the
+                        // hook — which handed him a bare shell in the one mode he does
+                        // not want and left the delay in the one he lives in.
+                        if connection.mode == .tmux || connection.mode == .terminal {
+                            startRawTerminal()
+                        }
                     } else {
                         // A tab that was not frontmost when he came back stayed down on
                         // purpose — reconnecting every tab at once would be a stampede.
@@ -1458,7 +1468,7 @@ struct TerminalView: View {
         //
         // The newline is added HERE rather than in `RawTerminal.send`, because that
         // function is what every future key will go through and most keys are not lines.
-        if connection.mode == .terminal {
+        if connection.mode == .terminal || connection.mode == .tmux {
             guard let terminal = rawTerminal else {
                 appendTranscript(.init(kind: .failure, text: "The terminal is not open."))
                 return
