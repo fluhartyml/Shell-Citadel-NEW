@@ -66,6 +66,17 @@ struct Connection: Codable, Identifiable, Equatable, Sendable {
         case shell
         case tmux
 
+        /// ⚠️ THE THIRD MODE IS A DIFFERENT CHANNEL, NOT A SETTING ON THE OTHER TWO.
+        /// `shell` runs one command per exec channel. `tmux` hands a message to a session
+        /// and waits for a file to grow. **This one holds a real PTY open** — the thing
+        /// every other terminal on his machines does and this app never did.
+        ///
+        /// His words, 2026-09-09: *"we need to make it strictly a raw terminal right
+        /// now"* · *"i want it like a mac or unix terminal"* — after naming the reason
+        /// the other two feel wrong: *"you are jerry rigging tts and it is catching up
+        /// with you."*
+        case terminal
+
         /// ⚠️ THE OLD APP'S WORDS, RESTORED. 2026-09-04: "Mode section should have
         /// direct or attach to session." Better than "tmux" for the same reason "tmux"
         /// beat "Claude" — it says what the mode DOES without requiring you to know
@@ -75,6 +86,9 @@ struct Connection: Codable, Identifiable, Equatable, Sendable {
             switch self {
             case .shell: "Direct"
             case .tmux: "Attach to session"
+            // Says what it is in the words he used for it. Not "PTY" — that names the
+            // mechanism, and the rule above is that a label names the consequence.
+            case .terminal: "Terminal"
             }
         }
     }

@@ -239,6 +239,12 @@ struct ConnectionEditor: View {
                         .textInputAutocapitalization(.never)
                         #endif
 
+                // ⚠️ NOTHING TO CONFIGURE, AND THE EMPTY CASE IS THE POINT. A terminal
+                // does not ask you what it should be before it opens. Anything this
+                // needed to know would be a flourish, and flourishes come after.
+                case .terminal:
+                    EmptyView()
+
                     TextField("Replies file", text: $connection.replyPath, prompt: Text("~/session-output.txt"))
                         .autocorrectionDisabled()
                         #if os(iOS)

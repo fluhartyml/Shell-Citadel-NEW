@@ -493,6 +493,33 @@ actor SSHSession {
     static func shellQuoted(_ s: String) -> String {
         "'" + s.replacingOccurrences(of: "'", with: "'\\''") + "'"
     }
+
+    // MARK: - Raw terminal
+
+    /// Opens a real PTY on the far end and hands it back live.
+    ///
+    /// ⚠️ THIS IS A DIFFERENT CHANNEL FROM EVERYTHING ABOVE IT. `run()` and
+    /// `replyLines()` are exec channels and a file poll — request, answer, done. A PTY
+    /// stays open, carries keystrokes, and has a size. Nothing above this line needs to
+    /// change for it to work, and nothing above it can be made to behave like it.
+    ///
+    /// Attaching to tmux is not a special case here: it is a command run inside the PTY,
+    /// which is exactly what `tmux attach` is on any Unix machine.
+    func openRawTerminal(command: String?, cols: Int, rows: Int) async throws -> RawTerminal {
+        guard let client else { throw SSHError.notConnected }
+        let terminal = RawTerminal()
+        await terminal.open(on: client, command: command, cols: cols, rows: rows)
+        await MainActor.run { Diagnostics.shared.record(.connection, "opened PTY \(cols)x\(rows)") }
+        return terminal
+    }
+
+    /// The command that attaches to his session, with tmux found the same way the
+    /// message path finds it — an SSH channel has a minimal PATH and plain `tmux` is
+    /// "command not found" on a Homebrew Mac.
+    func tmuxAttachCommand(session name: String) async throws -> String {
+        let tmux = try await tmuxExecutable()
+        return "\(tmux) attach -t \(Self.shellQuoted(name))"
+    }
 }
 
 /// One line from the reply channel, with how far into the file it ends.

@@ -54,6 +54,15 @@ struct TerminalView: View {
     @State private var replyTask: Task<Void, Never>?
     @State private var replyOffset = 0
 
+    /// The live PTY, in Terminal mode only.
+    ///
+    /// ⚠️ IT IS NOT A VARIANT OF `replyTask`. That one polls a file and can be cancelled
+    /// and restarted at will, because the file keeps its place. A PTY is a session: the
+    /// far end has a shell with a working directory and a history, and cancelling this is
+    /// hanging up, not pausing.
+    @State private var rawTerminal: RawTerminal?
+    @State private var rawTerminalTask: Task<Void, Never>?
+
     /// ⛔ REOPEN THE LAST CONNECTION ON LAUNCH — his ask, 2026-09-09 07:11:
     /// "what i want is a resume last connection so i don't have to manually find the
     /// connection and then connect".
@@ -528,6 +537,7 @@ struct TerminalView: View {
                     if isConnected {
                         light.start(pinging: session)
                         if connection.mode == .tmux { startFollowingReplies() }
+                        if connection.mode == .terminal { startRawTerminal() }
                     } else {
                         // A tab that was not frontmost when he came back stayed down on
                         // purpose — reconnecting every tab at once would be a stampede.
@@ -972,6 +982,73 @@ struct TerminalView: View {
 
     /// Follows the reply file so what Claude says arrives on its own, without being
     /// asked for. Cancelled and restarted with the connection, never left running.
+    /// The size to open the PTY at, from the real laid-out viewport and his font.
+    ///
+    /// ⚠️ 80×24 IS THE FALLBACK AND IT IS A REAL ANSWER, NOT A PLACEHOLDER. If the view
+    /// has not been measured yet the honest thing is the historic default rather than a
+    /// number derived from `.zero`, which would tell the far end to wrap at nothing.
+    private func ptySize() -> (cols: Int, rows: Int) {
+        let viewport = TerminalGeometry.shared.viewport
+        guard TerminalGeometry.shared.isMeasured else { return (80, 24) }
+        let cols = TerminalMetrics.columns(across: viewport.width,
+                                           fontName: settings.fontName,
+                                           size: settings.fontSize)
+        let rows = TerminalMetrics.lines(down: viewport.height,
+                                         fontName: settings.fontName,
+                                         size: settings.fontSize)
+        return (max(20, cols), max(5, rows))
+    }
+
+    /// Opens the PTY and pours it into the transcript as it arrives.
+    ///
+    /// ⚠️ NO WAITING FOR LINES. `appendTranscript` is called with whatever the far end
+    /// just said, including a prompt with no newline after it. That is the difference he
+    /// was asking for: a poll that waits for `\n` cannot show you a prompt, which is why
+    /// the old channel always felt a beat behind.
+    private func startRawTerminal() {
+        rawTerminalTask?.cancel()
+        rawTerminalTask = Task {
+            do {
+                // Attach mode inside a real terminal is just the attach command. Direct
+                // is a login shell, which is what a terminal is when you ask for nothing.
+                let command: String? = connection.mode == .tmux
+                    ? try await session.tmuxAttachCommand(session: connection.tmuxSession)
+                    : nil
+
+                let size = ptySize()
+                let terminal = try await session.openRawTerminal(
+                    command: command,
+                    cols: size.cols,
+                    rows: size.rows
+                )
+                rawTerminal = terminal
+
+                for try await text in await terminal.output {
+                    // ⚠️ STRIPPED, NOT INTERPRETED — and that boundary is deliberate for
+                    // tonight. His order was terminal first, flourishes after. A
+                    // full-screen program will still append where it means to overwrite.
+                    let cleaned = ANSI.strip(text)
+                    guard !cleaned.isEmpty else { continue }
+                    appendTranscript(.init(kind: .output, text: cleaned))
+                    light.didReceive()
+                }
+            } catch {
+                if !Task.isCancelled {
+                    appendTranscript(.init(kind: .failure, text: error.localizedDescription))
+                }
+            }
+        }
+    }
+
+    /// Hangs up the PTY. Separate from cancelling the task so the far end is told.
+    private func stopRawTerminal() {
+        rawTerminalTask?.cancel()
+        rawTerminalTask = nil
+        let terminal = rawTerminal
+        rawTerminal = nil
+        Task { await terminal?.close() }
+    }
+
     private func startFollowingReplies() {
         replyTask?.cancel()
         replyTask = Task {
@@ -1097,6 +1174,10 @@ struct TerminalView: View {
     private func standDownForBackground() async {
         replyTask?.cancel()
         replyTask = nil
+        // ⚠️ THE PTY GOES TOO, AND UNLIKE THE POLL IT CANNOT BE RESUMED WHERE IT LEFT
+        // OFF. A file has a byte offset; a shell has a session. Coming back opens a new
+        // one, which is what happens on any machine when a terminal window is closed.
+        stopRawTerminal()
         light.stop()
         light.markDown()
         await session.markDisconnected()
@@ -1114,6 +1195,7 @@ struct TerminalView: View {
             resumeOnReturn = false
             replyTask?.cancel()
             replyTask = nil
+            stopRawTerminal()
             await session.close()
             isConnected = false
             light.markDown()
@@ -1196,6 +1278,7 @@ struct TerminalView: View {
             // off him for a decision he did not make.
             if focusComposer { composerFocused = true }
             if connection.mode == .tmux { startFollowingReplies() }
+                        if connection.mode == .terminal { startRawTerminal() }
         } catch {
             // ⚠️ A SENTENCE, NOT THE LIBRARY'S ERROR NAME. See Diagnosis.swift — "error 4"
             // stood for three different faults today and never said which.
@@ -1366,6 +1449,30 @@ struct TerminalView: View {
             appendTranscript(.init(kind: .status, text: DemoMode.reply(to: command)))
             return
         }
+        // ⚠️ TERMINAL MODE DOES NOT WAIT, AND MUST NOT SET `isBusy`.
+        //
+        // The two modes below are request-and-answer: something is in flight and the UI
+        // is right to say so. A PTY is not. Typing into it is just typing — the far end
+        // may answer in a millisecond, in a minute, or never, and a spinner over a live
+        // terminal would be permanently wrong.
+        //
+        // The newline is added HERE rather than in `RawTerminal.send`, because that
+        // function is what every future key will go through and most keys are not lines.
+        if connection.mode == .terminal {
+            guard let terminal = rawTerminal else {
+                appendTranscript(.init(kind: .failure, text: "The terminal is not open."))
+                return
+            }
+            do {
+                try await terminal.send(command + "\n")
+                light.didSend()
+            } catch {
+                appendTranscript(.init(kind: .failure, text: error.localizedDescription))
+            }
+            composerFocused = true
+            return
+        }
+
         isBusy = true
         defer { isBusy = false }
         // ⚠️ TWO DIFFERENT THINGS, NOT ONE WITH A FLAG. In Claude mode the message is
