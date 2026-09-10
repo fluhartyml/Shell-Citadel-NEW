@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		C0408412304B057E00E816FF /* Citadel in Frameworks */ = {isa = PBXBuildFile; productRef = C1TADEL0000000000000002 /* Citadel */; };
+		5W1FTTERM000000000000003 /* SwiftTerm in Frameworks */ = {isa = PBXBuildFile; productRef = 5W1FTTERM000000000000002 /* SwiftTerm */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -56,6 +57,7 @@
 			isa = PBXFrameworksBuildPhase;
 			files = (
 				C0408412304B057E00E816FF /* Citadel in Frameworks */,
+				5W1FTTERM000000000000003 /* SwiftTerm in Frameworks */,
 			);
 		};
 		C04083AA304AF6FE00E816FF /* Frameworks */ = {
@@ -110,6 +112,7 @@
 			name = "Shell Citadel";
 			packageProductDependencies = (
 				C1TADEL0000000000000002 /* Citadel */,
+				5W1FTTERM000000000000002 /* SwiftTerm */,
 			);
 			productName = "Shell Citadel";
 			productReference = C04083A0304AF6FD00E816FF /* Shell Citadel.app */;
@@ -191,6 +194,7 @@
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
 				C1TADEL0000000000000001 /* XCRemoteSwiftPackageReference "Citadel" */,
+				5W1FTTERM000000000000001 /* XCRemoteSwiftPackageReference "SwiftTerm" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = C04083A1304AF6FD00E816FF /* Products */;
@@ -377,7 +381,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = "Shell Citadel/Shell Citadel.entitlements";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 98;
+				CURRENT_PROJECT_VERSION = 99;
 				DEVELOPMENT_TEAM = 3X3F6UJ44H;
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -439,7 +443,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = "Shell Citadel/Shell Citadel.entitlements";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 98;
+				CURRENT_PROJECT_VERSION = 99;
 				DEVELOPMENT_TEAM = 3X3F6UJ44H;
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -499,7 +503,7 @@
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 98;
+				CURRENT_PROJECT_VERSION = 99;
 				DEVELOPMENT_TEAM = 3X3F6UJ44H;
 				GENERATE_INFOPLIST_FILE = YES;
 				"INFOPLIST_KEY_NSCameraUsageDescription[sdk=iphoneos*]" = "So you can photograph a label, a cable or a screen and send it straight to the machine you are connected to. Pictures are never saved to your photo library.";
@@ -531,7 +535,7 @@
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 98;
+				CURRENT_PROJECT_VERSION = 99;
 				DEVELOPMENT_TEAM = 3X3F6UJ44H;
 				GENERATE_INFOPLIST_FILE = YES;
 				"INFOPLIST_KEY_NSCameraUsageDescription[sdk=iphoneos*]" = "So you can photograph a label, a cable or a screen and send it straight to the machine you are connected to. Pictures are never saved to your photo library.";
@@ -562,7 +566,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 98;
+				CURRENT_PROJECT_VERSION = 99;
 				DEVELOPMENT_TEAM = 3X3F6UJ44H;
 				GENERATE_INFOPLIST_FILE = YES;
 				"INFOPLIST_KEY_NSCameraUsageDescription[sdk=iphoneos*]" = "So you can photograph a label, a cable or a screen and send it straight to the machine you are connected to. Pictures are never saved to your photo library.";
@@ -593,7 +597,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 98;
+				CURRENT_PROJECT_VERSION = 99;
 				DEVELOPMENT_TEAM = 3X3F6UJ44H;
 				GENERATE_INFOPLIST_FILE = YES;
 				"INFOPLIST_KEY_NSCameraUsageDescription[sdk=iphoneos*]" = "So you can photograph a label, a cable or a screen and send it straight to the machine you are connected to. Pictures are never saved to your photo library.";
@@ -666,6 +670,14 @@
 				version = 0.12.1;
 			};
 		};
+		5W1FTTERM000000000000001 /* XCRemoteSwiftPackageReference "SwiftTerm" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/migueldeicaza/SwiftTerm";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 1.2.0;
+			};
+		};
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
@@ -673,6 +685,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = C1TADEL0000000000000001 /* XCRemoteSwiftPackageReference "Citadel" */;
 			productName = Citadel;
+		};
+		5W1FTTERM000000000000002 /* SwiftTerm */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 5W1FTTERM000000000000001 /* XCRemoteSwiftPackageReference "SwiftTerm" */;
+			productName = SwiftTerm;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

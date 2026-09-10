@@ -54,15 +54,27 @@ actor RawTerminal {
     /// look like a hang.
     let output: AsyncThrowingStream<String, Error>
 
+    /// The same output as raw bytes, for a real terminal grid.
+    ///
+    /// ⛔ BYTES ARE THE CORRECT FORM AND THE STRING ONE IS THE LOSSY CONVENIENCE.
+    /// An escape sequence can be split across two reads; decoding each read as UTF-8
+    /// text mangles the half-sequence, which is what put literal ANSI characters on his
+    /// phone. A terminal emulator wants exactly what came off the wire.
+    let bytes: AsyncStream<[UInt8]>
+
     private let continuation: AsyncThrowingStream<String, Error>.Continuation
+    private let byteContinuation: AsyncStream<[UInt8]>.Continuation
     private var writer: TTYStdinWriter?
     private var task: Task<Void, Never>?
-    private var pending: [String] = []
+    private var pending: [[UInt8]] = []
 
     init() {
         var c: AsyncThrowingStream<String, Error>.Continuation!
         output = AsyncThrowingStream { c = $0 }
         continuation = c
+        var b: AsyncStream<[UInt8]>.Continuation!
+        bytes = AsyncStream { b = $0 }
+        byteContinuation = b
     }
 
     /// Opens the PTY and keeps it open until `close()`.
@@ -104,9 +116,8 @@ actor RawTerminal {
                         switch chunk {
                         case .stdout(let buffer), .stderr(let buffer):
                             var reader = buffer
-                            if let text = reader.readString(length: reader.readableBytes) {
-                                await self?.emit(text)
-                            }
+                            let raw = reader.readBytes(length: reader.readableBytes) ?? []
+                            await self?.emit(bytes: raw)
                         }
                     }
                 }
@@ -120,13 +131,20 @@ actor RawTerminal {
     /// Types into the terminal. Raw — no newline is added, because a terminal does not
     /// add one for you and half the keys that matter are not characters.
     func send(_ text: String) async throws {
+        try await send(bytes: Array(text.utf8))
+    }
+
+    /// The real one. Every key a terminal can send is bytes, and most of them are not
+    /// characters — arrows, control keys, and the escape sequences a terminal emulator
+    /// produces for them.
+    func send(bytes raw: [UInt8]) async throws {
         guard let writer else {
             // ⚠️ A KEYSTROKE BEFORE THE PTY IS UP MUST NOT VANISH. The open is a round
-            // trip; he can type into the box before it lands.
-            pending.append(text)
+            // trip; he can type into it before it lands.
+            pending.append(raw)
             return
         }
-        try await writer.write(ByteBuffer(string: text))
+        try await writer.write(ByteBuffer(bytes: raw))
     }
 
     /// Tells the far end the window changed. Without this, tmux keeps drawing to the
@@ -139,6 +157,7 @@ actor RawTerminal {
         task?.cancel()
         task = nil
         writer = nil
+        byteContinuation.finish()
         continuation.finish()
     }
 
@@ -148,16 +167,27 @@ actor RawTerminal {
         writer = outbound
         let queued = pending
         pending = []
-        for text in queued {
-            try? await outbound.write(ByteBuffer(string: text))
+        for raw in queued {
+            try? await outbound.write(ByteBuffer(bytes: raw))
         }
     }
 
-    private func emit(_ text: String) {
-        continuation.yield(text)
+    /// Yields both forms from one read: the bytes for the grid, and the decoded text for
+    /// anything still reading sentences.
+    ///
+    /// ⚠️ THE TEXT COPY IS BEST-EFFORT AND MUST STAY THAT WAY. A read that splits a
+    /// multi-byte character decodes to nothing here; the grid still gets it whole,
+    /// because the grid gets the bytes.
+    private func emit(bytes raw: [UInt8]) {
+        guard !raw.isEmpty else { return }
+        byteContinuation.yield(raw)
+        if let text = String(bytes: raw, encoding: .utf8) {
+            continuation.yield(text)
+        }
     }
 
     private func finish(_ error: Error?) {
+        byteContinuation.finish()
         if let error {
             continuation.finish(throwing: error)
         } else {
