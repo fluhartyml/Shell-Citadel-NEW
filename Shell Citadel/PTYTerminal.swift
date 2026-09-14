@@ -294,6 +294,30 @@ final class PTYTerminal {
     }
 
     /// Send raw bytes with no newline — for keys that are not text (Escape, Ctrl-C).
+    /// Accept the suggested command AND run it: right arrow, then Return.
+    ///
+    /// ⛔ IT IS A MACRO BECAUSE THE TUI NEEDS TWO KEYS AND HE HAS ONE THUMB. His words,
+    /// 2026-09-13: "the suggestive command requires a macro key because for me to select
+    /// the suggestive command i have to press two keys the right arrow to load the
+    /// suggested command and then enter to execute the command."
+    ///
+    /// ⚠️ THE GAP IS THE SAME 60ms `send` USES, AND FOR THE SAME REASON. One write
+    /// containing both reads to a raw-mode TUI as PASTED TEXT rather than two keystrokes,
+    /// and the Return never registers as a submit.
+    func acceptSuggestion() {
+        rawAttempts += 1
+        guard let writer, state.isLive else {
+            lastNote = "accept refused: writer=\(self.writer == nil ? "nil" : "ok") state=\(state)"
+            return
+        }
+        rawWrites += 1
+        Task {
+            try? await writer.write(ByteBuffer(string: "\u{1B}[C"))
+            try? await Task.sleep(for: .milliseconds(60))
+            try? await writer.write(ByteBuffer(string: "\r"))
+        }
+    }
+
     func sendRaw(_ bytes: String) {
         rawAttempts += 1
         guard let writer, state.isLive else {

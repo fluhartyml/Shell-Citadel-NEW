@@ -507,6 +507,18 @@ struct PTYTerminalView: View {
             keyCap("→", "\u{1B}[C")
             keyCap("tab", "\t")
             keyCap("^C", "\u{03}")
+            Button {
+                terminal.acceptSuggestion()
+                draftFocused = true
+            } label: {
+                Text("→⏎")
+                    .font(.system(size: 13, weight: .medium, design: .monospaced))
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 6)
+                    .background(Color.accentColor.opacity(0.35), in: RoundedRectangle(cornerRadius: 6))
+            }
+            .buttonStyle(.plain)
+            .disabled(!terminal.state.isLive)
         }
         .padding(.horizontal, 6)
         .padding(.vertical, 3)
@@ -559,7 +571,10 @@ struct PTYTerminalView: View {
                 // one arrow to the far side and leaves his text alone.
                 .submitLabel(.done)
                 .onSubmit {
-                    terminal.sendRaw("\u{1B}[C")
+                    // Two keystrokes in one press: the arrow loads the suggestion, the
+                    // Return runs it. Doing only the arrow left him still needing Enter,
+                    // which was the whole complaint.
+                    terminal.acceptSuggestion()
                     draftFocused = true
                 }
 
