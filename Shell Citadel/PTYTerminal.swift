@@ -109,6 +109,14 @@ final class PTYTerminal {
     /// connection's own mode switch; Direct leaves the shell alone.
     private var attachOnConnect = false
 
+    /// The connection this session was opened with, kept so a reconnect does not need the
+    /// view to hand it back.
+    private(set) var lastConnection: Connection?
+
+    /// True when HE closed it. ⛔ THE DIFFERENCE MATTERS: a session he ended must never be
+    /// reopened behind his back, and a session iOS killed should come back on its own.
+    private(set) var closedDeliberately = false
+
     private var client: SSHClient?
     private var writer: TTYStdinWriter?
     private var pump: Task<Void, Never>?
@@ -148,6 +156,8 @@ final class PTYTerminal {
         claimWindowSize = false
         tmuxSession = destination.tmuxSession
         attachOnConnect = destination.mode == .tmux
+        lastConnection = connection
+        closedDeliberately = false
 
         do {
             let client = try await SSHClient.connect(
@@ -375,6 +385,7 @@ final class PTYTerminal {
     /// stay sized to a phone that is no longer there until something resizes it. The
     /// cure is his to type: `tmux detach` before closing, or `tmux attach -d`.
     func disconnect() {
+        closedDeliberately = true
         pump?.cancel()
         pump = nil
         writer = nil
@@ -382,6 +393,25 @@ final class PTYTerminal {
         self.client = nil
         state = .idle
         Task { try? await client?.close() }
+    }
+
+    /// Reopen a session iOS killed while the app was in the background.
+    ///
+    /// ⛔ WHY THIS IS NOT "THE APP DECIDING TO CONNECT". Michael, 2026-09-13, walking from
+    /// the MacBook to his bedroom with the phone locked: *"It didn't last being locked from
+    /// the MacBook to my bedroom."* A backgrounded socket does not survive suspension — the
+    /// far side never went anywhere, and tmux still holds the session. This restores a
+    /// connection HE made; it does not make a new decision.
+    ///
+    /// ⚠️ AND IT REFUSES TO FIRE IF HE HUNG UP HIMSELF. `closedDeliberately` is the whole
+    /// guard: a session he ended staying ended is the behaviour that makes the automatic
+    /// case safe to have at all.
+    func reconnectIfDropped() async {
+        guard !closedDeliberately,
+              !state.isLive,
+              state != .connecting,
+              let connection = lastConnection else { return }
+        await connect(to: connection)
     }
 
     // MARK: - Plumbing

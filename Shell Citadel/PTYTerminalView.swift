@@ -64,6 +64,9 @@ struct PTYTerminalView: View {
 
     @Environment(\.verticalSizeClass) private var verticalSizeClass
 
+    /// Coming back to the app is the moment to find out whether iOS kept the socket.
+    @Environment(\.scenePhase) private var scenePhase
+
     /// The left strip handed back to the system's swipe-back, so the scroll gesture and
     /// the navigation gesture never contend for the same pixels.
     private static let leftEdgeReservedForNavigation: CGFloat = 44
@@ -143,6 +146,12 @@ struct PTYTerminalView: View {
             tab.isConnected = newState.isLive
         }
         .onChange(of: fontSize) { _, _ in remeasure() }
+        .onChange(of: scenePhase) { _, phase in
+            // ⚠️ ONLY ON RETURN, AND ONLY AFTER AN INVOLUNTARY DROP. The engine refuses if
+            // he hung up himself, so this cannot reopen something he closed.
+            guard phase == .active else { return }
+            Task { await terminal.reconnectIfDropped() }
+        }
         .sheet(isPresented: $showingPicker) {
             NavigationStack { connectionsSheet }
         }
