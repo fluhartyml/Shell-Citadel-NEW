@@ -295,6 +295,7 @@ struct PTYTerminalView: View {
 
             Spacer(minLength: 0)
 
+            connectionsButton
             keyboardButton
             menuButton
         }
@@ -308,6 +309,7 @@ struct PTYTerminalView: View {
     /// the one control the screen exists for.
     private var verticalControlStrip: some View {
         VStack(spacing: 10) {
+            connectionsButton
             keyboardButton
             menuButton
 
@@ -333,6 +335,25 @@ struct PTYTerminalView: View {
         .background(Color(white: 0.12))
     }
 
+    /// ⛔ CONNECTIONS LIVE BEHIND THE TELETYPE, NOT THE ELLIPSIS.
+    ///
+    /// Michael, 2026-09-13: "i didnt know it had those options because i was expecting
+    /// the teletype icon to house the connection settings."
+    ///
+    /// He is using the app's OWN vocabulary back at it — `teletype` is already what a
+    /// connection looks like on the connection cards, which was his embellishment in the
+    /// first place: "you can embellish each card with teletype icons." Burying connections
+    /// in a generic "..." ignored a symbol this app had already taught him.
+    private var connectionsButton: some View {
+        Menu {
+            Button("Choose Connection…") { showingPicker = true }
+            Button("Edit This Connection…") { showingEditor = true }
+        } label: {
+            Image(systemName: "teletype")
+        }
+        .buttonStyle(.plain).font(.system(size: 26)).fixedSize().layoutPriority(1)
+    }
+
     private var keyboardButton: some View {
         Button { draftFocused.toggle() } label: {
             Image(systemName: draftFocused ? "keyboard.chevron.compact.down" : "keyboard")
@@ -343,9 +364,6 @@ struct PTYTerminalView: View {
     private var menuButton: some View {
         Menu {
             Button(terminal.state.isLive ? "Disconnect" : "Connect", action: toggleConnection)
-            Button("Connections…") { showingPicker = true }
-            Button("Edit This Connection…") { showingEditor = true }
-            Divider()
             // The two keys a terminal is useless without and a phone keyboard cannot send.
             Button("Send Escape") { terminal.sendRaw("\u{1B}") }
             Button("Send Control-C") { terminal.sendRaw("\u{03}") }
