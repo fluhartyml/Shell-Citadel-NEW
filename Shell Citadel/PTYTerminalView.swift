@@ -275,12 +275,17 @@ struct PTYTerminalView: View {
 
     // MARK: - Controls
 
+    /// ⚠️ THE CONTROL GLYPHS ARE BIG ON PURPOSE — 26pt portrait, 30pt landscape.
+    /// He has said it twice, once per app: "those two glyps are too small but in the
+    /// perfect spot!" and then here, "those glyphs lightning bolt and (...) are too
+    /// small." They are the only controls on the screen and he taps them one-handed
+    /// while holding the phone. Do not shrink them to fit a diagnostic.
     private var controlStrip: some View {
         HStack(spacing: 8) {
             Button(action: toggleConnection) {
                 Label(statusLabel, systemImage: statusSymbol).labelStyle(.titleAndIcon)
             }
-            .buttonStyle(.plain).font(.system(size: 19)).fixedSize().layoutPriority(1)
+            .buttonStyle(.plain).font(.system(size: 26)).fixedSize().layoutPriority(1)
             .disabled(terminal.state == .connecting)
 
             Text(instruments)
@@ -322,9 +327,9 @@ struct PTYTerminalView: View {
             .buttonStyle(.plain).fixedSize().layoutPriority(1)
             .disabled(terminal.state == .connecting)
         }
-        .font(.system(size: 24))
-        .padding(.vertical, 10).padding(.horizontal, 6)
-        .frame(width: 62).frame(maxHeight: .infinity, alignment: .top)
+        .font(.system(size: 30))
+        .padding(.vertical, 12).padding(.horizontal, 6)
+        .frame(width: 72).frame(maxHeight: .infinity, alignment: .top)
         .background(Color(white: 0.12))
     }
 
@@ -332,7 +337,7 @@ struct PTYTerminalView: View {
         Button { draftFocused.toggle() } label: {
             Image(systemName: draftFocused ? "keyboard.chevron.compact.down" : "keyboard")
         }
-        .buttonStyle(.plain).font(.system(size: 19)).fixedSize().layoutPriority(1)
+        .buttonStyle(.plain).font(.system(size: 26)).fixedSize().layoutPriority(1)
     }
 
     private var menuButton: some View {
@@ -357,7 +362,7 @@ struct PTYTerminalView: View {
         } label: {
             Image(systemName: "ellipsis.circle")
         }
-        .buttonStyle(.plain).font(.system(size: 19)).fixedSize().layoutPriority(1)
+        .buttonStyle(.plain).font(.system(size: 26)).fixedSize().layoutPriority(1)
     }
 
     // MARK: - The composer
