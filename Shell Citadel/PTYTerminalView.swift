@@ -38,6 +38,20 @@ struct PTYTerminalView: View {
     @State private var connection = Connection()
     @State private var draft = ""
     @State private var editing: Connection?
+
+    /// ⛔ THE EDITOR EDITS A DRAFT, NOT THE STORE. This is why:
+    ///
+    /// The first version handed the editor a Binding whose setter called
+    /// `store.save(updated)`. `save` normalises, normalising trims trailing whitespace,
+    /// and the binding fired on EVERY KEYSTROKE — so the moment he pressed space at the
+    /// end of a word it was removed before it could draw. Michael: "the space under
+    /// attach to session does not allow spacebar."
+    ///
+    /// ⚠️ THE SANITISER WAS NEVER THE BUG, WHICH IS WHY FIXING IT DID NOT HELP. Trimming
+    /// the ends of a finished value is right. Trimming the ends of a value that is still
+    /// being typed makes a trailing space unreachable, and every field in the app that
+    /// allows an interior space has the same trap.
+    @State private var draftConnection = Connection()
     @State private var editingPassword = ""
     @State private var showingPicker = false
 
@@ -170,8 +184,9 @@ struct PTYTerminalView: View {
                 // gesture would fight the one the system already put there.
                 .contextMenu {
                     Button("Edit") {
-                        editing = c
+                        draftConnection = c
                         editingPassword = CredentialStore.password(for: c) ?? ""
+                        editing = c
                     }
                     Button("Copy") {
                         var copy = c
@@ -181,8 +196,9 @@ struct PTYTerminalView: View {
                         // connection, and duplicating a secret silently is not something
                         // an app should do on a long press.
                         store.save(copy)
-                        editing = copy
+                        draftConnection = copy
                         editingPassword = ""
+                        editing = copy
                     }
                 }
             }
@@ -205,30 +221,32 @@ struct PTYTerminalView: View {
                     var fresh = Connection()
                     fresh.name = "New connection"
                     store.save(fresh)
-                    editing = fresh
+                    draftConnection = fresh
                     editingPassword = ""
+                    editing = fresh
                 } label: {
                     Image(systemName: "plus")
                 }
             }
         }
-        .sheet(item: $editing) { target in
+        .sheet(item: $editing, onDismiss: commitDraft) { _ in
             NavigationStack {
-                ConnectionEditor(connection: binding(for: target), password: $editingPassword)
+                ConnectionEditor(connection: $draftConnection, password: $editingPassword)
             }
         }
     }
 
-    /// Edits go back to the store as they are made. The editor takes a binding, and the
-    /// store owns the array, so this is the seam between them.
-    private func binding(for target: Connection) -> Binding<Connection> {
-        Binding(
-            get: { store.connections.first { $0.id == target.id } ?? target },
-            set: { updated in
-                store.save(updated)
-                if updated.id == connection.id { connection = updated }
-            }
-        )
+    /// One save, when the editor closes. Normalising happens here and nowhere else, so a
+    /// half-typed value is never tidied under his fingers.
+    private func commitDraft() {
+        store.save(draftConnection)
+        if !editingPassword.isEmpty {
+            _ = CredentialStore.save(password: editingPassword, for: draftConnection)
+        }
+        if draftConnection.id == connection.id {
+            connection = draftConnection
+        }
+        editingPassword = ""
     }
 
     // MARK: - The screen
