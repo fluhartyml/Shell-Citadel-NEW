@@ -239,11 +239,19 @@ struct ConnectionEditor: View {
                         .textInputAutocapitalization(.never)
                         #endif
 
-                    TextField("Replies file", text: $connection.replyPath, prompt: Text("~/session-output.txt"))
-                        .autocorrectionDisabled()
-                        #if os(iOS)
-                        .textInputAutocapitalization(.never)
-                        #endif
+                    // ⛔ THE "Replies file" FIELD IS GONE, and with it the last visible
+                    // trace of the side-file protocol. Michael spotted it still sitting in
+                    // the editor after the rebuild: "oops i just noticed under attach to
+                    // session it says ~session-output.txt".
+                    //
+                    // It pointed at a file on HIS machine that something else had to keep
+                    // writing, which is exactly the dependency he ordered removed: "i dont
+                    // want any server side dependancies like the chat out.txt". The PTY
+                    // terminal reads the terminal itself and asks nothing of the far side.
+                    //
+                    // ⚠️ `Connection.replyPath` stays on the model — the retired
+                    // `TerminalView` still reads it, and that view is kept as the record of
+                    // how this app worked. Nothing the user can reach sets it any more.
 
                     // Item 17 — kept, and reframed as the generic feature it is.
                     Toggle("Timestamp each message", isOn: $connection.stampMessages)

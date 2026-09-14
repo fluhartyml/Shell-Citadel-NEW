@@ -105,11 +105,7 @@ struct PasswordFirst: View {
                             #if os(iOS)
                             .textInputAutocapitalization(.never)
                             #endif
-                        TextField("Replies file", text: $connection.replyPath, prompt: Text("~/session-output.txt"))
-                            .autocorrectionDisabled()
-                            #if os(iOS)
-                            .textInputAutocapitalization(.never)
-                            #endif
+                        // The replies-file field is gone here too — see ConnectionEditor.
                     }
                 } header: {
                     HStack {
