@@ -23,7 +23,7 @@ import Foundation
 
 enum BuildStamp {
     /// Short SHA of HEAD when this build was stamped. "+" suffix = uncommitted changes.
-    static let commit = "84b4846"
+    static let commit = "bcd843d"
 
     /// Branch HEAD was on when this build was stamped.
     static let branch = "return-key-fix"

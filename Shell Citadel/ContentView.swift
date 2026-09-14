@@ -28,7 +28,24 @@ struct ContentView: View {
             // and `.opacity(0)` would be wrong too: an invisible view still takes touches.
             ZStack {
                 ForEach(model.tabs) { tab in
-                    TerminalView(tab: tab)
+                    // ⛔ THE SCREEN IS NOW A REAL TERMINAL, NOT A TRANSCRIPT.
+                    //
+                    // `TerminalView` renders a ScrollView of command/reply lines and, in
+                    // Attach mode, read its replies out of a FILE on the far side
+                    // (`replyPath`, default ~/session-output.txt) that something on the
+                    // Mac had to keep writing. Michael, 2026-09-13: "tear down and
+                    // rebuild shell citadel if needed because i dont want any server side
+                    // dependancies like the chat out.txt" and "i want a 100% dumb ass
+                    // terminal."
+                    //
+                    // `PTYTerminalView` opens a pseudo-terminal and draws a grid. Nothing
+                    // is written, run or configured on his machine — it sends only what he
+                    // types and the SSH window-change message every terminal sends.
+                    //
+                    // ⚠️ THE OLD VIEW IS LEFT ON DISK, not deleted. It is the record of
+                    // how this app worked for months, and the transcript model may still
+                    // be the right answer for the voice path if that ever comes back.
+                    PTYTerminalView(tab: tab)
                         .hidden(model.selected != tab.id)
                 }
             }
