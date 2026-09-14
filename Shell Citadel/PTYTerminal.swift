@@ -131,7 +131,14 @@ final class PTYTerminal {
         lastNote = ""
 
         let destination = connection
-        stampMessages = false
+        // ⛔ READ THE TOGGLE. This was hardcoded to false during the port from Lighthouse
+        // and nobody noticed until he turned the switch on and nothing changed:
+        // "time stamp is toggled and its not timestamping {time} SC {Build}".
+        //
+        // ⚠️ A SETTING THAT DRIVES NOTHING IS WORSE THAN A MISSING ONE. The switch was
+        // there, it moved, it persisted, and it did not reach the code — so the app looked
+        // like it had ignored him rather than like it lacked the feature.
+        stampMessages = destination.stampMessages
         claimWindowSize = false
         tmuxSession = destination.tmuxSession
         attachOnConnect = destination.mode == .tmux
@@ -249,7 +256,9 @@ final class PTYTerminal {
     /// bit the voice channel on 2026-09-12 when two readers watched one file.
     func send(_ line: String) {
         guard let writer, state.isLive else { return }
-        let body = stampMessages ? "[\(Self.clock()) LH \(BuildStamp.number)] \(line)" : line
+        // The tag is this app's, not Lighthouse's — the port carried `LH` across. His
+        // format, from his own logs: [07:11 SC 100].
+        let body = stampMessages ? "[\(Self.clock()) SC \(BuildStamp.number)] \(line)" : line
         Task {
             // ⛔ THE RETURN IS A SEPARATE WRITE, AND THE PAUSE IS LOAD-BEARING.
             //
