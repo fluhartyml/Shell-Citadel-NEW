@@ -97,6 +97,7 @@ struct PTYTerminalView: View {
                 HStack(spacing: 0) {
                     VStack(spacing: 0) {
                         screenView
+                        keyRow
                         Divider()
                         composer
                     }
@@ -107,6 +108,7 @@ struct PTYTerminalView: View {
                 VStack(spacing: 0) {
                     screenView
                     controlStrip
+                    keyRow
                     Divider()
                     composer
                 }
@@ -480,6 +482,54 @@ struct PTYTerminalView: View {
             Image(systemName: "ellipsis.circle")
         }
         .buttonStyle(.plain).font(.system(size: 26)).fixedSize().layoutPriority(1)
+    }
+
+    /// ⌨️ THE KEYS A PHONE KEYBOARD DOES NOT HAVE.
+    ///
+    /// Michael, 2026-09-13, watching Claude Code offer a suggested command: *"this
+    /// suggested command … is right arrow selected in the mac terminal, probably in sc on
+    /// an ipas with magic keyboard but on the iphone there arn arrow keys."*
+    ///
+    /// ⛔ WITHOUT THESE THE TERMINAL CANNOT DRIVE A TUI AT ALL. Right arrow accepts a
+    /// suggestion, up arrow walks history, the arrows move in copy-mode, and Escape is how
+    /// you get out of anything. A terminal that can only send printable characters and
+    /// Return is a text box.
+    ///
+    /// ⚠️ ONE THIN ROW, ALWAYS VISIBLE. Height is scarce — landscape with the keyboard up
+    /// gave him six rows — but hiding these behind a menu costs two taps per keystroke,
+    /// and these are pressed constantly rather than occasionally.
+    private var keyRow: some View {
+        HStack(spacing: 4) {
+            keyCap("esc", "\u{1B}")
+            keyCap("←", "\u{1B}[D")
+            keyCap("↑", "\u{1B}[A")
+            keyCap("↓", "\u{1B}[B")
+            keyCap("→", "\u{1B}[C")
+            keyCap("tab", "\t")
+            keyCap("^C", "\u{03}")
+        }
+        .padding(.horizontal, 6)
+        .padding(.vertical, 3)
+        .frame(maxWidth: .infinity)
+        .background(Color(white: 0.12))
+    }
+
+    private func keyCap(_ label: String, _ bytes: String) -> some View {
+        Button {
+            terminal.sendRaw(bytes)
+            // ⚠️ FOCUS IS NOT TAKEN. Tapping a key must not dismiss the keyboard or move
+            // the caret out of the compose field, or every arrow press costs him a tap to
+            // get back.
+            draftFocused = true
+        } label: {
+            Text(label)
+                .font(.system(size: 13, weight: .medium, design: .monospaced))
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 6)
+                .background(Color(white: 0.2), in: RoundedRectangle(cornerRadius: 6))
+        }
+        .buttonStyle(.plain)
+        .disabled(!terminal.state.isLive)
     }
 
     // MARK: - The composer
