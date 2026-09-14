@@ -37,10 +37,8 @@ struct PTYTerminalView: View {
     @State private var scrollback = TerminalScrollback()
     @State private var connection = Connection()
     @State private var draft = ""
-    /// Held only to satisfy the editor's binding — the terminal itself reads the
-    /// password from the keychain at connect time and never keeps one in the view.
-    @State private var password = ""
-    @State private var showingEditor = false
+    @State private var editing: Connection?
+    @State private var editingPassword = ""
     @State private var showingPicker = false
 
     @AppStorage("ptyFontSize") private var fontSize: Double = 16
@@ -129,26 +127,108 @@ struct PTYTerminalView: View {
             tab.isConnected = newState.isLive
         }
         .onChange(of: fontSize) { _, _ in remeasure() }
-        .sheet(isPresented: $showingEditor) {
-            NavigationStack { ConnectionEditor(connection: $connection, password: $password) }
-        }
         .sheet(isPresented: $showingPicker) {
-            NavigationStack {
-                List(store.connections) { c in
-                    Button {
-                        connection = c
-                        showingPicker = false
-                    } label: {
-                        VStack(alignment: .leading) {
+            NavigationStack { connectionsSheet }
+        }
+
+    }
+
+    // MARK: - Connections
+
+    /// ⛔ THREE GESTURES, AND THEY ARE HIS SPEC, not iOS defaults chosen for me:
+    /// *"after the sheet opens you can long press to edit or copy short press to select
+    /// or swipe to delete."*
+    ///
+    /// ⚠️ SHORT PRESS SELECTS AND LEAVES. It does not connect. Choosing a machine and
+    /// opening a session to it are different decisions, and merging them would mean a tap
+    /// in a list reaches out over the network — which is exactly the kind of thing this
+    /// app is being stripped of.
+    private var connectionsSheet: some View {
+        List {
+            ForEach(store.connections) { c in
+                Button {
+                    connection = c
+                    showingPicker = false
+                } label: {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
                             Text(c.name.isEmpty ? "Untitled" : c.name)
                             Text("\(c.username)@\(c.host):\(c.port)")
-                                .font(.caption).foregroundStyle(.secondary)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        if c.id == connection.id {
+                            Image(systemName: "checkmark")
+                                .foregroundStyle(.tint)
                         }
                     }
+                    .contentShape(Rectangle())
                 }
-                .navigationTitle("Connections")
+                .buttonStyle(.plain)
+                // Long press. `contextMenu` IS the long press on iOS — binding a separate
+                // gesture would fight the one the system already put there.
+                .contextMenu {
+                    Button("Edit") {
+                        editing = c
+                        editingPassword = CredentialStore.password(for: c) ?? ""
+                    }
+                    Button("Copy") {
+                        var copy = c
+                        copy.id = UUID()
+                        copy.name = c.name.isEmpty ? "Copy" : "\(c.name) copy"
+                        // ⚠️ THE PASSWORD IS NOT COPIED. Keychain entries are keyed per
+                        // connection, and duplicating a secret silently is not something
+                        // an app should do on a long press.
+                        store.save(copy)
+                        editing = copy
+                        editingPassword = ""
+                    }
+                }
+            }
+            // Swipe to delete.
+            .onDelete { offsets in
+                for index in offsets {
+                    let doomed = store.connections[index]
+                    _ = CredentialStore.delete(for: doomed)
+                    store.remove(id: doomed.id)
+                }
             }
         }
+        .navigationTitle("Connections")
+        .toolbar {
+            ToolbarItem(placement: .confirmationAction) {
+                Button("Done") { showingPicker = false }
+            }
+            ToolbarItem(placement: .primaryAction) {
+                Button {
+                    var fresh = Connection()
+                    fresh.name = "New connection"
+                    store.save(fresh)
+                    editing = fresh
+                    editingPassword = ""
+                } label: {
+                    Image(systemName: "plus")
+                }
+            }
+        }
+        .sheet(item: $editing) { target in
+            NavigationStack {
+                ConnectionEditor(connection: binding(for: target), password: $editingPassword)
+            }
+        }
+    }
+
+    /// Edits go back to the store as they are made. The editor takes a binding, and the
+    /// store owns the array, so this is the seam between them.
+    private func binding(for target: Connection) -> Binding<Connection> {
+        Binding(
+            get: { store.connections.first { $0.id == target.id } ?? target },
+            set: { updated in
+                store.save(updated)
+                if updated.id == connection.id { connection = updated }
+            }
+        )
     }
 
     // MARK: - The screen
@@ -295,6 +375,7 @@ struct PTYTerminalView: View {
 
             Spacer(minLength: 0)
 
+            connectionsButton
             keyboardButton
             menuButton
         }
@@ -308,6 +389,7 @@ struct PTYTerminalView: View {
     /// the one control the screen exists for.
     private var verticalControlStrip: some View {
         VStack(spacing: 10) {
+            connectionsButton
             keyboardButton
             menuButton
 
@@ -331,6 +413,26 @@ struct PTYTerminalView: View {
         .padding(.vertical, 12).padding(.horizontal, 6)
         .frame(width: 72).frame(maxHeight: .infinity, alignment: .top)
         .background(Color(white: 0.12))
+    }
+
+    /// ⛔ THE TELETYPE OPENS THE CONNECTIONS SHEET. One tap, no menu.
+    ///
+    /// His ruling, 2026-09-13, and he made it official in his own words — *"i am just
+    /// making it official that i told you to put connection settings under a teletype
+    /// glyph"* — then sharpened it: *"remove edit this connection and have the glyph oprn
+    /// into the connections sheet."*
+    ///
+    /// ⚠️ IT IS A BUTTON, NOT A MENU. A menu holding one item is a tap that buys nothing,
+    /// and this is the control he reaches for to change machines.
+    ///
+    /// ⚠️ AND THE GLYPH IS HIS OWN VOCABULARY, not an import from the old app. `teletype`
+    /// is what a connection looks like on the connection cards, which was his
+    /// embellishment: "you can embellish each card with teletype icons."
+    private var connectionsButton: some View {
+        Button { showingPicker = true } label: {
+            Image(systemName: "teletype")
+        }
+        .buttonStyle(.plain).font(.system(size: 26)).fixedSize().layoutPriority(1)
     }
 
     private var keyboardButton: some View {
