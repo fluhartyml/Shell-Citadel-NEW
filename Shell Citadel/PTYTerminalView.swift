@@ -505,7 +505,12 @@ struct PTYTerminalView: View {
         case .idle:       return "Connect"
         case .connecting: return "Connecting"
         case .live:       return "Live"
-        case .failed:     return "Failed"
+        // ⛔ "Disconnected", not "Failed" — his wording, 2026-09-13.
+        //
+        // The state is the same; the word is not. "Failed" reads as a verdict on the app
+        // and tells him nothing to do. "Disconnected" says where he is, and the reason is
+        // still printed on the screen underneath.
+        case .failed:     return "Disconnected"
         }
     }
 
@@ -536,7 +541,7 @@ struct PTYTerminalView: View {
                 : "Not connected.\n\nTap the lightning bolt to connect to \(connection.name.isEmpty ? connection.host : connection.name)."
         case .connecting: return "Connecting…"
         case .live:       return "Connected. Waiting for output…"
-        case .failed(let why): return "Failed.\n\n\(why)"
+        case .failed(let why): return "Disconnected.\n\n\(why)"
         }
     }
 
