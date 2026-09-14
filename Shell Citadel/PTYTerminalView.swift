@@ -626,13 +626,33 @@ struct PTYTerminalView: View {
         }
     }
 
+    /// ⛔ SILENT WHEN HEALTHY, LOUD WHEN NOT.
+    ///
+    /// It listed everything always — `in`, size, `ink`, `oob`, `scroll:`, `tx` — and the
+    /// row truncates, so the numbers at the end were never on screen at all. Michael:
+    /// "i dpnt see them in a display so do what you want."
+    ///
+    /// ⚠️ A DIAGNOSTIC NOBODY CAN READ IS WORSE THAN NONE: it costs the width that would
+    /// have shown a control, and it gives false comfort that the instrument is there.
+    /// `ink`, `oob` and `tx` each caught a real bug today and each is now boring — so they
+    /// appear ONLY when they say something is wrong, and the row stays short otherwise.
     private var instruments: String {
         var parts = ["in \(terminal.charsReceived)",
-                     "\(terminal.emulator.cols)x\(terminal.emulator.rows)",
-                     "ink \(terminal.emulator.nonBlankCells)",
-                     "oob \(terminal.emulator.outOfRangeMoves)",
-                     canScroll ? (scrollback.isActive ? "scroll:hist" : "scroll:on") : "scroll:off",
-                     "tx \(terminal.rawWrites)/\(terminal.rawAttempts)"]
+                     "\(terminal.emulator.cols)x\(terminal.emulator.rows)"]
+
+        // Bytes arrived but nothing was drawn — the signature of a wedged parser.
+        if terminal.charsReceived > 0 && terminal.emulator.nonBlankCells == 0 {
+            parts.append("ink 0 ⚠️")
+        }
+        // Cursor moves aimed outside the grid: the two sides disagree on the size.
+        if terminal.emulator.outOfRangeMoves > 0 {
+            parts.append("oob \(terminal.emulator.outOfRangeMoves) ⚠️")
+        }
+        // A key was tapped and the write was refused.
+        if terminal.rawAttempts != terminal.rawWrites {
+            parts.append("tx \(terminal.rawWrites)/\(terminal.rawAttempts) ⚠️")
+        }
+        if scrollback.isActive { parts.append("history") }
         if !terminal.lastNote.isEmpty { parts.append(terminal.lastNote) }
         return parts.joined(separator: "  ")
     }
