@@ -69,6 +69,12 @@ final class PTYTerminal {
     /// and not being drawn. A counter tells them apart in one glance and costs nothing.
     private(set) var charsReceived = 0
 
+    /// Raw byte-writes attempted and actually written. Two numbers, because "the button
+    /// did nothing" and "the write was refused" look identical from the outside and
+    /// reasoning about them has already cost a build.
+    private(set) var rawAttempts = 0
+    private(set) var rawWrites = 0
+
     /// The last thing that went wrong, kept after the state moves on.
     private(set) var lastNote = ""
 
@@ -289,7 +295,12 @@ final class PTYTerminal {
 
     /// Send raw bytes with no newline — for keys that are not text (Escape, Ctrl-C).
     func sendRaw(_ bytes: String) {
-        guard let writer, state.isLive else { return }
+        rawAttempts += 1
+        guard let writer, state.isLive else {
+            lastNote = "sendRaw refused: writer=\(self.writer == nil ? "nil" : "ok") state=\(state)"
+            return
+        }
+        rawWrites += 1
         Task {
             try? await writer.write(ByteBuffer(string: bytes))
         }

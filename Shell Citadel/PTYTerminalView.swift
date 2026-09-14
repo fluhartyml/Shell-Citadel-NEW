@@ -611,7 +611,8 @@ struct PTYTerminalView: View {
                      "\(terminal.emulator.cols)x\(terminal.emulator.rows)",
                      "ink \(terminal.emulator.nonBlankCells)",
                      "oob \(terminal.emulator.outOfRangeMoves)",
-                     canScroll ? (scrollback.isActive ? "scroll:hist" : "scroll:on") : "scroll:off"]
+                     canScroll ? (scrollback.isActive ? "scroll:hist" : "scroll:on") : "scroll:off",
+                     "tx \(terminal.rawWrites)/\(terminal.rawAttempts)"]
         if !terminal.lastNote.isEmpty { parts.append(terminal.lastNote) }
         return parts.joined(separator: "  ")
     }
