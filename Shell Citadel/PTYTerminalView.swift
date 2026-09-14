@@ -546,7 +546,22 @@ struct PTYTerminalView: View {
                 .textInputAutocapitalization(.sentences)
                 #endif
                 .autocorrectionDisabled(false)
+                // ⛔ THE BLUE KEY SENDS RIGHT-ARROW. His idea, 2026-09-13: "can the blue
+                // checkmark key be addigned as a right arrow key?"
+                //
+                // It was doing nothing — Return was deliberately unbound so only Send
+                // sends — and the single most common thing he needs is exactly one
+                // keystroke: right arrow ACCEPTS the suggested command Claude Code offers.
+                // A key that does nothing, given the job the thumb is already reaching for.
+                //
+                // ⚠️ IT DOES NOT SEND THE DRAFT, and that distinction is the point of the
+                // earlier ruling: "the return sennds the send should only send." This sends
+                // one arrow to the far side and leaves his text alone.
                 .submitLabel(.done)
+                .onSubmit {
+                    terminal.sendRaw("\u{1B}[C")
+                    draftFocused = true
+                }
 
             Button("Send", action: sendDraft)
                 .buttonStyle(.borderedProminent)
