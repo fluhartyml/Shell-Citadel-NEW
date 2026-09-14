@@ -57,6 +57,19 @@ struct PTYTerminalView: View {
 
     @AppStorage("ptyFontSize") private var fontSize: Double = 16
 
+    /// ⛔ THE LAST MACHINE HE USED, REMEMBERED ACROSS LAUNCHES. His ask, 2026-09-13: "on
+    /// shell citadel in the connections can it stay persistent with the last connection
+    /// used?"
+    ///
+    /// It defaulted to whichever connection happened to be first in the store, so every
+    /// launch he had to re-pick — and with more than one machine saved, connecting without
+    /// checking would reach the wrong one.
+    ///
+    /// ⚠️ THE ID, NOT THE INDEX. Positions move when a connection is added, renamed or
+    /// deleted; the id survives all three. A remembered index would quietly point at a
+    /// different machine.
+    @AppStorage("lastConnectionID") private var lastConnectionID = ""
+
     @FocusState private var draftFocused: Bool
 
     @State private var lastScreenSize: CGSize = .zero
@@ -122,8 +135,15 @@ struct PTYTerminalView: View {
         #endif
         .onAppear {
             draftFocused = true
-            if connection.host.isEmpty, let first = store.connections.first {
-                connection = first
+            if connection.host.isEmpty {
+                if let saved = UUID(uuidString: lastConnectionID),
+                   let remembered = store.connections.first(where: { $0.id == saved }) {
+                    connection = remembered
+                } else if let first = store.connections.first {
+                    // Falls back rather than sitting empty — a deleted connection should
+                    // leave him somewhere, not nowhere.
+                    connection = first
+                }
             }
             scrollback.sendRaw = { [weak terminal] bytes in terminal?.sendRaw(bytes) }
             scrollback.farSideInCopyMode = { [weak terminal] in
@@ -173,6 +193,7 @@ struct PTYTerminalView: View {
             ForEach(store.connections) { c in
                 Button {
                     connection = c
+                    lastConnectionID = c.id.uuidString
                     showingPicker = false
                 } label: {
                     HStack {
@@ -684,6 +705,7 @@ struct PTYTerminalView: View {
         if terminal.state.isLive {
             terminal.disconnect()
         } else {
+            lastConnectionID = connection.id.uuidString
             Task { await terminal.connect(to: connection) }
         }
     }
