@@ -99,6 +99,10 @@ final class PTYTerminal {
     /// Kept so a re-pin after a resize knows which session to talk to.
     private var tmuxSession = ""
 
+    /// Whether this connection asked to be dropped into a tmux session. Read from the
+    /// connection's own mode switch; Direct leaves the shell alone.
+    private var attachOnConnect = false
+
     private var client: SSHClient?
     private var writer: TTYStdinWriter?
     private var pump: Task<Void, Never>?
@@ -130,6 +134,7 @@ final class PTYTerminal {
         stampMessages = false
         claimWindowSize = false
         tmuxSession = destination.tmuxSession
+        attachOnConnect = destination.mode == .tmux
 
         do {
             let client = try await SSHClient.connect(
@@ -182,21 +187,27 @@ final class PTYTerminal {
                     self.state = .live
                 }
 
-                // ⛔ NOTHING IS SENT ON CONNECT. NOT ONE BYTE.
+                // ⛔ ATTACH MODE TYPES ONE LINE. DIRECT MODE TYPES NOTHING.
                 //
-                // His instruction, 2026-09-13: "i dont want server side dependancies i
-                // want a 100% dumb ass terminal."
+                // This was removed entirely at first, on the reading that anything the app
+                // types is "smart". That was stricter than his rule and it broke the switch
+                // his own UI offers: "its pointing to a direct and not attaching to a tmux".
                 //
-                // The Lighthouse version typed `tmux attach -t <session>` here as a
-                // convenience, and optionally `tmux set-option window-size manual` ahead
-                // of it. Both are commands running on HIS machine, decided by the app.
-                // That is the definition he ruled out — so what opens is a login shell
-                // and nothing else. If he wants tmux, he types `tmux attach` into it, the
-                // same as sitting at the keyboard.
+                // His rule, in his words: "if we have to modify the server then what we are
+                // doing is making our terminal 'smart'." Typing `tmux attach` modifies
+                // NOTHING — it writes no file, sets no option, leaves no state. It starts a
+                // program, exactly as he would by typing it himself. What he ruled out was
+                // the side file and `tmux set-option`, and both are still gone.
                 //
-                // ⚠️ THE SIZE IS STILL REPORTED, and that is NOT a dependency: a window
-                // size travels in SSH's own `window-change` message, which every terminal
-                // sends and sshd applies to the PTY. It executes nothing.
+                // ⚠️ AND IT IS PER-CONNECTION, NOT A DEFAULT. Direct sends not one byte, so
+                // the dumb path is still there and is still what a new connection gets.
+                if attachOnConnect, !session.isEmpty {
+                    // Quoted because his session is literally `MB Claude` — a name with a
+                    // space is two arguments otherwise, and `tmux attach -t MB` finds
+                    // nothing.
+                    try await outbound.write(ByteBuffer(string:
+                        "tmux attach -t \(Self.shellQuoted(session))\r"))
+                }
 
                 for try await chunk in inbound {
                     let text: String
@@ -330,6 +341,12 @@ final class PTYTerminal {
     }
 
     // MARK: - Plumbing
+
+    /// Single-quote for the remote shell, so a session name containing a space survives
+    /// as one argument. His is `MB Claude`.
+    private static func shellQuoted(_ value: String) -> String {
+        "'" + value.replacingOccurrences(of: "'", with: "'\\''") + "'"
+    }
 
     /// Say what actually failed. A raw Citadel error names a channel, not a cause.
     private static func describe(_ error: Error) -> String {
