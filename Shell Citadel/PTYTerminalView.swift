@@ -569,7 +569,12 @@ struct PTYTerminalView: View {
                 // ⚠️ IT DOES NOT SEND THE DRAFT, and that distinction is the point of the
                 // earlier ruling: "the return sennds the send should only send." This sends
                 // one arrow to the far side and leaves his text alone.
-                .submitLabel(.done)
+                // ⚠️ iOS OWNS THIS KEY'S GLYPH. He asked to "replace the check with the
+                // right arrow key and the return key as a macro" — the ACTION is exactly
+                // that since build 115, but a custom label cannot be drawn on the system
+                // return key. `.go` is the closest word the system offers and it reads as
+                // accept-and-run, where a checkmark read as "done typing".
+                .submitLabel(.go)
                 .onSubmit {
                     // Two keystrokes in one press: the arrow loads the suggestion, the
                     // Return runs it. Doing only the arrow left him still needing Enter,
