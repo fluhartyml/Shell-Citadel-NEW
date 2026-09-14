@@ -243,7 +243,19 @@ struct Connection: Codable, Identifiable, Equatable, Sendable {
         copy.host = h
 
         copy.name = name.trimmingCharacters(in: .whitespaces)
-        copy.tmuxSession = tmuxSession.filter { !$0.isWhitespace }
+        // ⛔ TRIM THE ENDS; DO NOT STRIP THE MIDDLE.
+        //
+        // This filtered out EVERY whitespace character, which silently turned a valid
+        // session name into a different one. Michael hit it the day his session was
+        // renamed: "it wont let me use a space in the attach to sesssion" — his session
+        // is literally `MB Claude`, and this made it `MBClaude`, which tmux answers with
+        // "can't find session".
+        //
+        // ⚠️ tmux session names ARE allowed spaces. The original rule was an assumption
+        // about names, written before one of his had a space in it, and it destroyed
+        // input rather than rejecting it — the worst of the three options, because
+        // nothing on screen said it had happened.
+        copy.tmuxSession = tmuxSession.trimmingCharacters(in: .whitespaces)
         copy.startFolder = startFolder.trimmingCharacters(in: .whitespaces)
         copy.replyPath = replyPath.trimmingCharacters(in: .whitespaces)
         return copy
