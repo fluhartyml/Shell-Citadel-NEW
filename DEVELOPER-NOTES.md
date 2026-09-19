@@ -5,6 +5,18 @@ unless he says so.
 
 ---
 
+## 📨 SHARE RECEPTACLE — share emails and messages into the app · 2026-09-19
+
+**His words, 07:09–07:11:** *"we need to add a share receptical to these apps so i can share emails and
+messages"* · *"today add to throw away but also add t the lighthouse and citadel's roadmap"*.
+
+**ON THE ROADMAP, NOT STARTED.** A Share Extension, so Shell Citadel appears in the iOS share sheet
+and what he shares from Mail or Messages reaches the Claude session. **Throw Away gets it first**
+(2026-09-19) and Shell Citadel inherits what that build proves. ⛔ No Shell Citadel code is touched
+until he says so.
+
+---
+
 ## 💡 MONITOR MODE — a locked phone on a charger that speaks
 
 **Captured 2026-09-09 11:48–11:52. His idea, his name for it. NOTHING STARTED.**
