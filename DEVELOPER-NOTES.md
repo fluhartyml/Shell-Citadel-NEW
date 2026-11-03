@@ -116,3 +116,6 @@ be hours of an audio session with nothing playing. A user toggle shows intent an
 locked, **so the charger's own indicator LED is the only new light in the room** — tape, or a
 different charger. **Small, but it is the reason the second charger is currently off**, and a
 feature that needs it should say so.
+
+## 2026-11-03 — build 122 taken twice
+App Store Connect already held a build 122, uploaded earlier from an uncommitted working copy (it is the build running on his Mac). Commit 555b620 (count 122: controls follow light/dark mode, green accent) could not upload under that number, so this note is its own commit and the fix ships as **123**. Build number stays = `git rev-list --count HEAD`; never hand-stamp.
