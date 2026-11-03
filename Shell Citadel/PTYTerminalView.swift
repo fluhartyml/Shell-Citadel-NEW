@@ -405,6 +405,12 @@ struct PTYTerminalView: View {
 
     // MARK: - Controls
 
+    // REM  LIGHT OR DARK IS HIS USER'S CHOICE — his words, 2026-11-03, on the Mac in light mode: "i cant see them with my
+    // REM  human eyes" · "they need to work light mode or dark mode we cant impose our light or dark mode preferences on the
+    // REM  user". The strips were a fixed near-black (white 0.12) under glyphs drawn in the system text color: black on
+    // REM  near-black in light mode, invisible. Now the strips and key caps use system-adaptive styles (.bar, primary at
+    // REM  12%), so the glyphs read in either mode. The terminal screen itself stays dark — that is the terminal's content.
+
     /// ⚠️ THE CONTROL GLYPHS ARE BIG ON PURPOSE — 26pt portrait, 30pt landscape.
     /// He has said it twice, once per app: "those two glyps are too small but in the
     /// perfect spot!" and then here, "those glyphs lightning bolt and (...) are too
@@ -431,7 +437,7 @@ struct PTYTerminalView: View {
         }
         .padding(.horizontal, 8).padding(.vertical, 4)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(white: 0.12))
+        .background(.bar)
     }
 
     /// ⛔ ORDER IS DELIBERATE: keyboard on top, Connect anchored at the BOTTOM past a
@@ -462,7 +468,7 @@ struct PTYTerminalView: View {
         .font(.system(size: 30))
         .padding(.vertical, 12).padding(.horizontal, 6)
         .frame(width: 72).frame(maxHeight: .infinity, alignment: .top)
-        .background(Color(white: 0.12))
+        .background(.bar)
     }
 
     /// ⛔ THE TELETYPE OPENS THE CONNECTIONS SHEET. One tap, no menu.
@@ -553,7 +559,7 @@ struct PTYTerminalView: View {
         .padding(.horizontal, 6)
         .padding(.vertical, 3)
         .frame(maxWidth: .infinity)
-        .background(Color(white: 0.12))
+        .background(.bar)
     }
 
     private func keyCap(_ label: String, _ bytes: String) -> some View {
@@ -568,7 +574,7 @@ struct PTYTerminalView: View {
                 .font(.system(size: 13, weight: .medium, design: .monospaced))
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 6)
-                .background(Color(white: 0.2), in: RoundedRectangle(cornerRadius: 6))
+                .background(Color.primary.opacity(0.12), in: RoundedRectangle(cornerRadius: 6))
         }
         .buttonStyle(.plain)
         .disabled(!terminal.state.isLive)
